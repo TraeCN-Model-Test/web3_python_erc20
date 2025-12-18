@@ -233,6 +233,28 @@ function bindEventListeners() {
             }
         });
     }
+    
+    // 代币余额查询输入框回车事件
+    const tokenAddressInput = document.getElementById('token-address-input');
+    const tokenContractInput = document.getElementById('token-contract-input');
+    
+    if (tokenAddressInput) {
+        tokenAddressInput.addEventListener('keypress', (e) => {
+            if (e.key === 'Enter') {
+                console.log('代币地址输入框回车事件触发');
+                testTokenBalance();
+            }
+        });
+    }
+    
+    if (tokenContractInput) {
+        tokenContractInput.addEventListener('keypress', (e) => {
+            if (e.key === 'Enter') {
+                console.log('代币合约输入框回车事件触发');
+                testTokenBalance();
+            }
+        });
+    }
 }
 
 /**
@@ -401,6 +423,48 @@ async function testBalance() {
 }
 
 /**
+ * 测试代币余额查询功能
+ */
+async function testTokenBalance() {
+    console.log('测试代币余额查询');
+    
+    const addressInput = document.getElementById('token-address-input');
+    const contractInput = document.getElementById('token-contract-input');
+    
+    if (!addressInput || !contractInput) {
+        console.error('输入框未找到');
+        return;
+    }
+    
+    const address = addressInput.value.trim();
+    const contract = contractInput.value.trim();
+    
+    // 验证地址格式
+    if (!address) {
+        showError('请输入以太坊地址');
+        return;
+    }
+    
+    if (!contract) {
+        showError('请输入ERC-20代币合约地址');
+        return;
+    }
+    
+    if (!address.match(/^0x[a-fA-F0-9]{40}$/)) {
+        showError('请输入有效的以太坊地址格式');
+        return;
+    }
+    
+    if (!contract.match(/^0x[a-fA-F0-9]{40}$/)) {
+        showError('请输入有效的合约地址格式');
+        return;
+    }
+    
+    console.log('查询代币余额:', { address, contract });
+    await testEndpoint(`token-balance/${address}?contract=${contract}`, 'token-balance-response-time');
+}
+
+/**
  * 复制响应数据到剪贴板
  */
 function copyResponse() {
@@ -528,6 +592,7 @@ function showError(message) {
 // 全局函数导出，供HTML调用
 window.testEndpoint = testEndpoint;
 window.testBalance = testBalance;
+window.testTokenBalance = testTokenBalance;
 window.copyResponse = copyResponse;
 window.clearResponse = clearResponse;
 window.refreshAllData = refreshAllData;
