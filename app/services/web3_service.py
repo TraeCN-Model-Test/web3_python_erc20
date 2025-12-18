@@ -31,6 +31,10 @@ class Web3Service:
         # 尝试连接的RPC端点列表
         rpc_endpoints = [
             {
+                "name": "Sepolia PublicNode",
+                "url": "https://ethereum-sepolia-rpc.publicnode.com"
+            },
+            {
                 "name": "Ankr",
                 "url": "https://rpc.ankr.com/eth"
             },
@@ -95,8 +99,14 @@ class Web3Service:
         
         try:
             # 验证地址格式
-            if not self.w3.is_address(address):
+            import re
+            address_pattern = re.compile(r'^0x[a-fA-F0-9]{40}$')
+            
+            if not address_pattern.match(address):
                 return {"error": "无效的以太坊地址"}
+            
+            # 转换为校验和地址
+            address = self.w3.to_checksum_address(address)
             
             # 获取余额（单位是Wei）
             balance_wei = self.w3.eth.get_balance(address)
@@ -151,6 +161,83 @@ class Web3Service:
             }
         except (TimeExhausted, ConnectionError, requests.exceptions.RequestException) as e:
             return {"error": f"网络请求失败: {str(e)}"}
+        except Web3Exception as e:
+            return {"error": f"Web3操作失败: {str(e)}"}
+    
+    def get_token_balance(self, address: str, contract_address: str) -> Dict[str, Any]:
+        """获取指定地址的ERC-20代币余额"""
+        if not self.is_connected or not self.w3:
+            return {"error": "未连接到以太坊网络"}
+        
+        try:
+            # 验证地址格式
+            import re
+            address_pattern = re.compile(r'^0x[a-fA-F0-9]{40}$')
+            
+            if not address_pattern.match(address):
+                return {"error": "无效的以太坊地址"}
+            
+            if not address_pattern.match(contract_address):
+                return {"error": "无效的代币合约地址"}
+            
+            # 转换为校验和地址
+            address = self.w3.to_checksum_address(address)
+            contract_address = self.w3.to_checksum_address(contract_address)
+            
+            # ERC-20代币ABI（只需要balanceOf方法）
+            erc20_abi = [
+                {
+                    "constant": True,
+                    "inputs": [{"name": "_owner", "type": "address"}],
+                    "name": "balanceOf",
+                    "outputs": [{"name": "balance", "type": "uint256"}],
+                    "type": "function"
+                },
+                {
+                    "constant": True,
+                    "inputs": [],
+                    "name": "decimals",
+                    "outputs": [{"name": "", "type": "uint8"}],
+                    "type": "function"
+                },
+                {
+                    "constant": True,
+                    "inputs": [],
+                    "name": "symbol",
+                    "outputs": [{"name": "", "type": "string"}],
+                    "type": "function"
+                }
+            ]
+            
+            # 创建代币合约实例
+            token_contract = self.w3.eth.contract(address=contract_address, abi=erc20_abi)
+            
+            # 获取余额
+            balance_wei = token_contract.functions.balanceOf(address).call()
+            
+            # 获取代币小数位数
+            decimals = token_contract.functions.decimals().call()
+            
+            # 获取代币符号
+            symbol = token_contract.functions.symbol().call()
+            
+            # 转换为可读格式
+            balance = balance_wei / (10 ** decimals)
+            
+            return {
+                "success": True,
+                "address": address,
+                "contract_address": contract_address,
+                "balance_wei": str(balance_wei),
+                "balance": str(balance),
+                "decimals": decimals,
+                "symbol": symbol,
+                "message": f"地址 {address} 的 {symbol} 余额为 {balance}"
+            }
+        except (TimeExhausted, ConnectionError, requests.exceptions.RequestException) as e:
+            return {"error": f"网络请求失败: {str(e)}"}
+        except Web3ValidationError as e:
+            return {"error": f"地址验证失败: {str(e)}"}
         except Web3Exception as e:
             return {"error": f"Web3操作失败: {str(e)}"}
 
