@@ -74,7 +74,28 @@ async def get_chain_id() -> Dict[str, Any]:
     return result
 
 
-@router.get("/gas-price", tags=["web3"])
+@router.get("/token-balance/{address}", tags=["web3"])
+async def get_token_balance(address: str, contract: str) -> Dict[str, Any]:
+    """
+    获取指定地址的ERC-20代币余额
+    
+    Args:
+        address: 以太坊地址
+        contract: ERC-20代币合约地址
+        
+    Returns:
+        包含代币余额信息的字典
+    """
+    result = web3_service.get_token_balance(address, contract)
+    
+    if "error" in result:
+        status_code = 400 if "无效" in result["error"] else 503
+        raise HTTPException(status_code=status_code, detail=result["error"])
+    
+    return result
+
+
+@router.get("/gas-price", tags=["web3"]) 
 async def get_gas_price() -> Dict[str, Any]:
     """
     获取当前Gas价格
